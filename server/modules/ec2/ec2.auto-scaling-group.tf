@@ -1,3 +1,9 @@
+locals {
+  asg_tags_dictionary = [for key, value in var.auto_scaling_group.instance_tags : {
+    key   = key
+    value = value
+  }]
+}
 resource "aws_autoscaling_group" "this" {
   name                      = var.auto_scaling_group.name                     
   max_size                  = var.auto_scaling_group.max_size                 
@@ -19,15 +25,31 @@ resource "aws_autoscaling_group" "this" {
     max_healthy_percentage = var.auto_scaling_group.instance_maintenance_policy.max_healthy_percentage
   }
 
-  tag {
-    key                 =  "Project"
-    value               = var.tags.Project
-    propagate_at_launch = true
-  }
+  dynamic "tag" {
+    for_each = local.asg_tags_dictionary
+    content { # define o content tl qual as tag {}
+      key                 = tag.value.key
+      value               = tag.value.value
+      propagate_at_launch = true
+    }
+  } # ao invés de usar a sintax tag.value["key"] (hard-coded), vamos mapear as propriedades na variável locals (linha 1)
 
-  tag {
-    key                 = "Environment"
-    value               = var.tags.Environment
-    propagate_at_launch = false
-  }
+# subtituir pelo instance tags do variables e diminuir a repetição
+#  tag {
+#    key                 =  "Project"
+#    value               = var.tags.Project
+#    propagate_at_launch = true
+#  }
+#
+#  tag {
+#    key                 = "Environment"
+#    value               = var.tags.Environment
+#    propagate_at_launch = false
+#  }
+#
+#  tag {
+#    key                 = "Patch Group"
+#    value               = var.tags.Environment
+#    propagate_at_launch = false
+#  }
 }

@@ -1,5 +1,7 @@
 variable "region" {
-  default = "us-east-1"
+  /* description = "AWS region"
+  type        = string */
+  default     = "us-east-1"
 }
 
 variable "assume_role" {
@@ -13,6 +15,18 @@ variable "assume_role" {
     external_id = "c56d948f-54f1-4f80-82ca-601c6c895877"
   }
 }
+/*
+variable "tags" {
+  description = "Tags to apply to all resources"
+  type = object({
+    Project     = string
+    Environment = string
+  })
+  default = {
+    Project     = "nsse"
+    Environment = "production"
+  }
+} */
 variable "vpc" {
   type = object({
     name = string

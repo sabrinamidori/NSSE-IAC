@@ -30,16 +30,20 @@ variable "ec2_resources" {
     key_pair_name      = string
     instance_role      = string
     instance_profile   = string
-    ssh_security_group = string
     ssh_source_ip      = string
+    #ssh_security_group = string
+    control_plane_security_group = string
+    worker_security_group        = string
   })
 
   default = {
     key_pair_name        = "nsse-production-key-pair"
     instance_role        = "nsse-production-instance-role"
     instance_profile     = "nsse-production-instance-profile"
-    ssh_security_group   = "allow-ssh"
+    //ssh_security_group   = "allow-ssh"
     ssh_source_ip        = "191.30.156.124/32"
+    control_plane_security_group  = "nsse-production-control-plane-security-group"
+    worker_security_group         = "nsse-production-worker-security-group"
   }
   
 }
@@ -75,7 +79,7 @@ variable "control_plane_launch_template" {
     user_data = "./cli/control-plane-user-data.sh"
     ebs = {
       size = 20
-      delete_on_termination = true
+      delete_on_termination = true # MUDAR PARA FALSE SÓ QDO FOR PRA PRODUÇÃO
     }
   }
   
@@ -88,6 +92,9 @@ variable "control_plane_auto_scaling_group" {
     desired_capacity = number
     health_check_grace_period = number
     health_check_type = string
+    instance_tags = object({
+      Name = string
+    })
     instance_maintenance_policy = object({
       min_healthy_percentage = number
       max_healthy_percentage = number
@@ -100,6 +107,9 @@ variable "control_plane_auto_scaling_group" {
     desired_capacity          = 1
     health_check_grace_period = 180
     health_check_type         = "EC2"
+    instance_tags = {
+      Name = "nsse-production-control-plane"
+    }
     instance_maintenance_policy = {
       min_healthy_percentage    = 100
       max_healthy_percentage    = 120
@@ -143,6 +153,9 @@ variable "worker_auto_scaling_group" {
     desired_capacity = number
     health_check_grace_period = number
     health_check_type = string
+    instance_tags = object({
+      Name = string
+    })
     instance_maintenance_policy = object({
       min_healthy_percentage = number
       max_healthy_percentage = number
@@ -155,10 +168,116 @@ variable "worker_auto_scaling_group" {
     desired_capacity          = 1
     health_check_grace_period = 180
     health_check_type         = "EC2"
+    instance_tags = {
+      Name = "nsse-production-worker"
+    }
     instance_maintenance_policy = {
       min_healthy_percentage    = 100
       max_healthy_percentage    = 120
     }
   }
   
+}
+variable "debian_patch_baseline" {
+  type = object({
+    name                                 = string
+    description                          = string
+    approved_patches_enable_non_security = bool
+    operating_system                     = string
+    approval_rules = list(object({
+      approve_after_days = number
+      compliance_level   = string
+      patch_filter = object({
+        product  = list(string)
+        section  = list(string)
+        priority = list(string)
+      })
+    }))
+  })
+
+  default = {
+    name                                 = "DebianProductionPatchBaseline"
+    description                          = "Custom Patch Baseline for Debian Production Servers"
+    approved_patches_enable_non_security = false
+    operating_system                     = "DEBIAN"
+    approval_rules = [{
+      approve_after_days = 0
+      compliance_level   = "CRITICAL"
+      patch_filter = {
+        product  = ["Debian12"]
+        section  = ["*"]
+        priority = ["Required", "Important"]
+      }
+      },
+      {
+        approve_after_days = 0
+        compliance_level   = "INFORMATIONAL"
+        patch_filter = {
+          product  = ["Debian12"]
+          section  = ["*"]
+          priority = ["Standard"]
+        }
+    }]
+  }
+}
+
+variable "patch_group" {
+  type    = string
+  default = "Production"
+}
+
+variable "debian_production_association" {
+  type = object({
+    name                = string
+    schedule_expression = string
+    association_name    = string
+    max_concurrency     = number
+    max_errors          = number
+    output_location = object({
+      s3_key_prefix = string
+    })
+    parameters = object({
+      Operation    = string
+      RebootOption = string
+    })
+    targets = object({
+      key = string
+    })
+  })
+
+  default = {
+    name                = "AWS-RunPatchBaseline"
+    schedule_expression = "cron(*/30 * * * ? *)"
+    association_name    = "DebianRunPatchBaselineAssociation"
+    max_concurrency     = 1
+    max_errors          = 0
+    output_location = {
+      s3_key_prefix = "patching-logs"
+    }
+    parameters = {
+      Operation    = "Install"
+      RebootOption = "RebootIfNeeded"
+    }
+    targets = {
+      key = "tag:PatchGroup"
+    }
+  }
+}
+
+variable "logs_bucket" {
+  type = object({
+    bucket        = string
+    force_destroy = bool
+  })
+
+  default = {
+    bucket        = "nsse-production-logs"
+    force_destroy = true
+  }
+}
+
+
+variable "bucket_ssm" {
+  type    = string
+  default = "not-so-simple-ecommerce-ansible-ssm"
 }

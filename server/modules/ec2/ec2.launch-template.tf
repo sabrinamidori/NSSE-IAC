@@ -13,7 +13,8 @@ resource "aws_launch_template" "this" {
   user_data                            = var.launch_template.user_data # base64encode("#!/bin/bash\necho 'Hello, World!' > /var/tmp/hello.txt") # script que será executado na instância ao ser criada, pode ser usado para instalar pacotes, configurar serviços, etc. Kubernets
 
   block_device_mappings {
-    device_name = "/dev/sdf"
+    device_name = "/dev/xvda" # "/dev/sdf" trocando para o nome do disco root para mantermos apenas 1 volume. "/dev/xvda" é o nome a q minha AMI está sempre utilizando - Debian12
+    # referenciando o  "/dev/xvda", ele vai ser inteligente pra não criar um volume novo
 
     ebs { # elastic block store = disco da instância ec2
       volume_size           = var.launch_template.ebs.size # tamanho do disco em GB

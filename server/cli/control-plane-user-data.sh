@@ -1,16 +1,17 @@
- # !/bin/bash
+ #!/bin/bash
 
 function install_ssm_agent() {
   echo "Instalando o agente SSM..."
   apt-get update -y
   
+  # Create temporary directory
   if [ ! -d "/tmp/ssm" ]; then
     mkdir -p /tmp/ssm
   fi
 
   cd /tmp/ssm 
   
-  if [ ! -f amazon-ssm-agent.deb ]; then
+  if [ ! -f "amazon-ssm-agent.deb" ]; then
     wget https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb
   fi
   
@@ -18,3 +19,4 @@ function install_ssm_agent() {
 }
 
 install_ssm_agent
+echo "User data script execution completed."
